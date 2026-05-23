@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Конвейер Сортировки / Сұрыптау Конвейері</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Arial', sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: #1e293b;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-container {
+            width: 100%;
+            max-width: 800px;
+            height: 95vh;
+            max-height: 850px;
+            background-color: #0f172a;
+            border-radius: 20px;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 4px solid #334155;
+        }
+
+        .screen {
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+            padding: 30px;
+            text-align: center;
+            color: #f8fafc;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        .lang-btn {
+            width: 75%;
+            padding: 18px;
+            margin: 14px 0;
+            font-size: 22px;
+            font-weight: bold;
+            color: #f8fafc;
+            border: 2px solid #475569;
+            border-radius: 14px;
+            background-color: #1e293b;
+            cursor: pointer;
+        }
+
+        .lang-btn:hover { background-color: #334155; }
+
+        /* Верхняя панель */
+        .top-bar {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 20px;
+            font-size: 18px;
+            font-weight: bold;
+            background-color: #1e293b;
+            border-bottom: 3px solid #334155;
+            color: #cbd5e1;
+        }
+
+        /* Игровая зона */
+        .conveyor-area {
+            flex-grow: 1;
+            width: 100%;
+            position: relative;
+            background-color: #111827;
+            overflow: hidden;
+        }
+
+        .conveyor-belt {
+            position: absolute;
+            bottom: 35%;
+            width: 100%;
+            height: 30px;
+            background: repeating-linear-gradient(45deg, #475569, #475569 15px, #334155 15px, #334155 30px);
+            border-top: 4px solid #64748b;
+            border-bottom: 4px solid #64748b;
+        }
+
+        .trash-item {
+            position: absolute;
+            bottom: calc(35% + 28px);
+            font-size: 50px;
+            width: 60px;
+            height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        /* Контейнеры */
+        .bins-container {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            padding: 20px 10px;
+            background-color: #1e293b;
+            border-top: 3px solid #334155;
+            min-height: 180px;
+        }
+
+        .bin-wrapper {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            width: 18%;
+            max-width: 120px;
+        }
+
+        .bin-cap {
+            width: 90%;
+            height: 14px;
+            border-radius: 6px 6px 0 0;
+            background-color: #64748b;
+        }
+
+        .bin-body {
+            width: 100%;
+            height: 110px;
+            clip-path: polygon(10% 0%, 90% 0%, 80% 100%, 20% 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-weight: bold;
+            font-size: 12px;
+            text-align: center;
+            padding: 5px;
+            box-shadow: inset 0 -10px 20px rgba(0,0,0,0.4);
+            transition: transform 0.1s;
+        }
+
+        .bin-wrapper:active .bin-body {
+            transform: scale(0.92);
+        }
+
+        .p-plastic .bin-body { background: linear-gradient(135deg, #1d4ed8, #1e40af); }
+        .p-plastic .bin-cap  { background-color: #2563eb; }
+
+        .p-paper .bin-body   { background: linear-gradient(135deg, #b91c1c, #991b1b); }
+        .p-paper .bin-cap    { background-color: #dc2626; }
+
+        .p-glass .bin-body   { background: linear-gradient(135deg, #047857, #065f46); }
+        .p-glass .bin-cap    { background-color: #10b981; }
+
+        .p-organic .bin-body { background: linear-gradient(135deg, #b45309, #92400e); }
+        .p-organic .bin-cap  { background-color: #d97706; }
+
+        .p-hazard .bin-body  { background: linear-gradient(135deg, #374151, #1f2937); }
+        .p-hazard .bin-cap   { background-color: #4b5563; }
+
+        /* Финал */
+        h2 { font-size: 32px; margin-bottom: 20px; }
+        .stars { font-size: 64px; margin-bottom: 20px; color: #eab308; }
+        .result-score { font-size: 22px; margin-bottom: 30px; color: #94a3b8; line-height: 1.6; }
+
+        .action-btn {
+            padding: 16px 40px;
+            font-size: 20px;
+            font-weight: bold;
+            color: #fff;
+            background-color: #2563eb;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    
+    <!-- ЭКРАН 1: ЯЗЫК -->
+    <div id="screen-lang" class="screen active">
+        <h2>Выберите язык / Тілді таңдаңыз</h2>
+        <button class="lang-btn" onclick="setLanguage('ru')">Русский</button>
+        <button class="lang-btn" onclick="setLanguage('kz')">Қазақша</button>
+        <button class="lang-btn" onclick="setLanguage('en')">English</button>
+    </div>
+
+    <!-- ЭКРАН 2: ИГРА -->
+    <div id="screen-game" class="screen" style="padding: 0; justify-content: flex-start;">
+        <div class="top-bar">
+            <span id="label-level">Уровень: 1</span>
+            <span id="label-score">Счет: 0</span>
+            <span id="label-misses" style="color: #f87171;">Ошибки: 0 / 10</span>
+        </div>
+        <div class="conveyor-area" id="conveyor-container">
+            <div class="conveyor-belt"></div>
+        </div>
+        <div class="bins-container">
+            <div class="bin-wrapper p-plastic" id="bin-plastic" onclick="handleBinClick('plastic')">
+                <div class="bin-cap"></div><div class="bin-body" id="lbl-plastic">ПЛАСТИК</div>
+            </div>
+            <div class="bin-wrapper p-paper" id="bin-paper" onclick="handleBinClick('paper')">
+                <div class="bin-cap"></div><div class="bin-body" id="lbl-paper">БУМАГА</div>
+            </div>
+            <div class="bin-wrapper p-glass" id="bin-glass" onclick="handleBinClick('glass')">
+                <div class="bin-cap"></div><div class="bin-body" id="lbl-glass">СТЕКЛО</div>
+            </div>
+            <div class="bin-wrapper p-organic" id="bin-organic" onclick="handleBinClick('organic')">
+                <div class="bin-cap"></div><div class="bin-body" id="lbl-organic">ОРГАНИКА</div>
+            </div>
+            <div class="bin-wrapper p-hazard" id="bin-hazard" onclick="handleBinClick('hazard')">
+                <div class="bin-cap"></div><div class="bin-body" id="lbl-hazard">ОПАСНЫЕ</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 3: ФИНАЛ -->
+    <div id="screen-result" class="screen">
+        <h2 id="result-title">-</h2>
+        <div id="result-stars" class="stars"></div>
+        <div id="result-desc" class="result-score"></div>
+        <button class="action-btn" id="btn-restart" onclick="handleResultButtonClick()">-</button>
+    </div>
+
+</div>
+
+<script>
+    const localization = {
+        ru: {
+            plastic: "ПЛАСТИК", paper: "БУМАГА", glass: "СТЕКЛО", organic: "ОРГАНИКА", hazard: "ОПАСНЫЕ",
+            score: "Счет", misses: "Ошибки", level: "Уровень", over: "Превышен лимит ошибок", complete: "Все уровни пройдены!",
+            restart: "Сначала", next: "Следующий уровень", rate5: "Отличный результат", rate4: "Хороший результат", rate3: "Пройдено",
+            newResult: "Новый результат", bestResult: "Лучший результат"
+        },
+        kz: {
+            plastic: "ПЛАСТИК", paper: "ҚАҒАЗ", glass: "ШЫНЫ", organic: "ОРГАНИКА", hazard: "ҚАУІПТІ",
+            score: "Ұпай", misses: "Қателер", level: "Деңгей", over: "Қателер саны шектен асты", complete: "Барлық деңгейлер аяқталды!",
+            restart: "Қайтадан", next: "Келесі деңгей", rate5: "Тамаша нәтиже", rate4: "Жақсы нәтиже", rate3: "Аяқталды",
+            newResult: "Жаңа нәтиже", bestResult: "Үздік нәтиже"
+        },
+        en: {
+            plastic: "PLASTIC", paper: "PAPER", glass: "GLASS", organic: "ORGANIC", hazard: "HAZARD",
+            score: "Score", misses: "Misses", level: "Level", over: "Error limit exceeded", complete: "All levels completed!",
+            restart: "Restart", next: "Next Level", rate5: "Excellent!", rate4: "Good job", rate3: "Passed",
+            newResult: "New Score", bestResult: "Best Score"
+        }
+    };
+
+    // Очищенная база предметов (без иероглифов, мыла и путаницы)
+    const trashDatabase = {
+        plastic: ["🥤", "🧴", "🛍️", "🍼"], 
+        paper: ["📦", "📰", "📝", "✉️", "📚", "📜", "📃"],      
+        glass: ["🍾", "🫙", "🥛", "🍷", "🥃"],                  
+        organic: ["🍌", "🍎", "🍉", "🥕", "🥑", "🍍", "🍕", "🍅", "🌽", "🍞"], 
+        hazard: ["🔋", "💡", "🌡️", "🔌"]                             
+    };
+
+    const levelSettings = [
+        { level: 1, types: ["plastic", "paper"], totalItems: 12, speed: 1.4, spawnTicks: 130 },
+        { level: 2, types: ["plastic", "paper", "glass"], totalItems: 18, speed: 1.6, spawnTicks: 110 },
+        { level: 3, types: ["plastic", "paper", "glass", "organic"], totalItems: 24, speed: 1.8, spawnTicks: 100 },
+        { level: 4, types: ["plastic", "paper", "glass", "organic", "hazard"], totalItems: 30, speed: 2.0, spawnTicks: 90 }
+    ];
+
+    let currentLang = 'ru';
+    let currentLevelIndex = 0;
+    let score = 0;
+    let misses = 0;
+    let itemsSpawnedInLevel = 0;
+    
+    let activeItems = []; 
+    let gameInterval = null;
+    let spawnCounter = 0;
+    let itemIdCounter = 0;
+    let isGameOver = false;
+
+    // Загрузка лучшего результата из локальной памяти браузера
+    let highScore = localStorage.getItem('eco_conveyor_highscore') ? parseInt(localStorage.getItem('eco_conveyor_highscore')) : 0;
+
+    function setLanguage(lang) {
+        currentLang = lang;
+        document.getElementById('lbl-plastic').innerText = localization[lang].plastic;
+        document.getElementById('lbl-paper').innerText = localization[lang].paper;
+        document.getElementById('lbl-glass').innerText = localization[lang].glass;
+        document.getElementById('lbl-organic').innerText = localization[lang].organic;
+        document.getElementById('lbl-hazard').innerText = localization[lang].hazard;
+        
+        // Полный сброс перед началом сессии
+        currentLevelIndex = 0;
+        score = 0;
+        misses = 0;
+        isGameOver = false;
+
+        switchScreen('screen-game');
+        startLevel();
+    }
+
+    function switchScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    }
+
+    function startLevel() {
+        // Очистка старых объектов с конвейера
+        activeItems.forEach(item => item.el.remove());
+        activeItems = [];
+        
+        itemsSpawnedInLevel = 0;
+        spawnCounter = 0;
+        
+        const config = levelSettings[currentLevelIndex];
+        
+        document.getElementById('bin-plastic').style.display = config.types.includes('plastic') ? 'flex' : 'none';
+        document.getElementById('bin-paper').style.display = config.types.includes('paper') ? 'flex' : 'none';
+        document.getElementById('bin-glass').style.display = config.types.includes('glass') ? 'flex' : 'none';
+        document.getElementById('bin-organic').style.display = config.types.includes('organic') ? 'flex' : 'none';
+        document.getElementById('bin-hazard').style.display = config.types.includes('hazard') ? 'flex' : 'none';
+
+        updateUI();
+        
+        clearInterval(gameInterval);
+        gameInterval = setInterval(gameTick, 20);
+    }
+
+    function updateUI() {
+        document.getElementById('label-level').innerText = `${localization[currentLang].level}: ${levelSettings[currentLevelIndex].level}`;
+        document.getElementById('label-score').innerText = `${localization[currentLang].score}: ${score}`;
+        document.getElementById('label-misses').innerText = `${localization[currentLang].misses}: ${misses} / 10`;
+    }
+
+    function gameTick() {
+        if (isGameOver) return;
+
+        const config = levelSettings[currentLevelIndex];
+        const container = document.getElementById('conveyor-container');
+        const containerWidth = container.clientWidth;
+
+        spawnCounter++;
+        if (spawnCounter >= config.spawnTicks && itemsSpawnedInLevel < config.totalItems) {
+            spawnCounter = 0;
+            spawnItem(config);
+        }
+
+        for (let i = activeItems.length - 1; i >= 0; i--) {
+            let item = activeItems[i];
+            item.x += config.speed;
+            item.el.style.left = item.x + 'px';
+
+            if (item.x > containerWidth) {
+                item.el.remove();
+                activeItems.splice(i, 1);
+                misses++;
+                updateUI();
+                checkLoseCondition();
+            }
+        }
+
+        if (itemsSpawnedInLevel >= config.totalItems && activeItems.length === 0 && misses < 10) {
+            goToNextLevel();
+        }
+    }
+
+    function spawnItem(config) {
+        const allowedTypes = config.types;
+        const randomType = allowedTypes[Math.floor(Math.random() * allowedTypes.length)];
+        
+        const icons = trashDatabase[randomType];
+        const randomIcon = icons[Math.floor(Math.random() * icons.length)];
+
+        const itemEl = document.createElement('div');
+        itemEl.className = 'trash-item';
+        itemEl.innerText = randomIcon;
+        itemEl.style.left = '-60px';
+        document.getElementById('conveyor-container').appendChild(itemEl);
+
+        itemIdCounter++;
+        activeItems.push({
+            id: itemIdCounter,
+            type: randomType,
+            x: -60,
+            el: itemEl
+        });
+
+        itemsSpawnedInLevel++;
+    }
+
+    function handleBinClick(chosenType) {
+        if (isGameOver || activeItems.length === 0) return;
+
+        let targetItem = activeItems[0];
+        let targetIndex = 0;
+
+        for (let i = 1; i < activeItems.length; i++) {
+            if (activeItems[i].x > targetItem.x) {
+                targetItem = activeItems[i];
+                targetIndex = i;
+            }
+        }
+
+        if (targetItem.type === chosenType) {
+            score++;
+        } else {
+            misses++;
+        }
+
+        targetItem.el.remove();
+        activeItems.splice(targetIndex, 1);
+        
+        updateUI();
+        checkLoseCondition();
+    }
+
+    function checkLoseCondition() {
+        if (misses >= 10) {
+            isGameOver = true;
+            clearInterval(gameInterval);
+            showEndScreen(true);
+        }
+    }
+
+    function goToNextLevel() {
+        clearInterval(gameInterval);
+        if (currentLevelIndex < levelSettings.length - 1) {
+            currentLevelIndex++;
+            switchScreen('screen-result');
+            
+            document.getElementById('result-title').innerText = `Уровень ${levelSettings[currentLevelIndex].level - 1} пройден`;
+            document.getElementById('result-stars').innerText = "⭐ ⭐ ⭐";
+            
+            // Фиксация рекордов даже на промежуточных этапах
+            updateHighScore();
+            document.getElementById('result-desc').innerHTML = `
+                ${localization[currentLang].newResult}: ${score}<br>
+                ${localization[currentLang].bestResult}: ${highScore}
+            `;
+            
+            document.getElementById('btn-restart').innerText = localization[currentLang].next;
+        } else {
+            isGameOver = true;
+            showEndScreen(false);
+        }
+    }
+
+    function updateHighScore() {
+        if (score > highScore) {
+            highScore = score;
+            localStorage.setItem('eco_conveyor_highscore', highScore);
+        }
+    }
+
+    function showEndScreen(isLose) {
+        switchScreen('screen-result');
+        updateHighScore();
+
+        const titleEl = document.getElementById('result-title');
+        const starsEl = document.getElementById('result-stars');
+        const descEl = document.getElementById('result-desc');
+        const btn = document.getElementById('btn-restart');
+
+        btn.innerText = localization[currentLang].restart;
+
+        if (isLose) {
+            titleEl.innerText = localization[currentLang].over;
+            starsEl.innerText = "⭐";
+        } else {
+            titleEl.innerText = localization[currentLang].complete;
+            starsEl.innerText = "⭐⭐⭐⭐⭐";
+        }
+
+        descEl.innerHTML = `
+            ${localization[currentLang].newResult}: ${score}<br>
+            ${localization[currentLang].bestResult}: ${highScore}
+        `;
+    }
+
+    function handleResultButtonClick() {
+        const btnText = document.getElementById('btn-restart').innerText;
+        
+        // Если кнопка предлагает следующий уровень — идем на него
+        if (btnText === localization[currentLang].next) {
+            switchScreen('screen-game');
+            startLevel();
+        } else {
+            // Иначе возвращаемся на экран выбора языка и полностью чистим стейт
+            activeItems.forEach(item => item.el.remove());
+            activeItems = [];
+            clearInterval(gameInterval);
+            switchScreen('screen-lang');
+        }
+    }
+</script>
+
+</body>
+</html>
